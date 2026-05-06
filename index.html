@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chirp Alarm</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0d0d;
+      --surface: #1a1a1a;
+      --border: #2a2a2a;
+      --accent: #00e5a0;
+      --accent-dim: rgba(0, 229, 160, 0.15);
+      --text: #f0f0f0;
+      --muted: #666;
+      --danger: #ff4d6d;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 16px;
+    }
+
+    h1 {
+      font-size: 1rem;
+      font-weight: 500;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 32px;
+    }
+
+    /* ---- Clock ---- */
+    #clock {
+      font-size: clamp(3rem, 14vw, 6rem);
+      font-weight: 200;
+      letter-spacing: 0.05em;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+
+    #date {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 48px;
+      letter-spacing: 0.1em;
+    }
+
+    /* ---- Set alarm form ---- */
+    .form-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      width: 100%;
+      max-width: 360px;
+      margin-bottom: 24px;
+    }
+
+    .form-card label {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    input[type="time"] {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 1.4rem;
+      font-weight: 300;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color 0.2s;
+      color-scheme: dark;
+    }
+
+    input[type="time"]:focus {
+      border-color: var(--accent);
+    }
+
+    button.set-btn {
+      background: var(--accent);
+      color: #000;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 0 20px;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+      letter-spacing: 0.05em;
+    }
+
+    button.set-btn:hover { opacity: 0.85; }
+    button.set-btn:active { transform: scale(0.97); }
+
+    /* ---- Alarm list ---- */
+    #alarm-list {
+      width: 100%;
+      max-width: 360px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .alarm-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: border-color 0.3s;
+    }
+
+    .alarm-item.firing {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+      animation: pulse 0.8s ease-in-out infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { box-shadow: 0 0 0 0 var(--accent-dim); }
+      to   { box-shadow: 0 0 16px 4px var(--accent-dim); }
+    }
+
+    .alarm-time {
+      font-size: 1.5rem;
+      font-weight: 300;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.05em;
+    }
+
+    .alarm-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .toggle {
+      position: relative;
+      width: 42px;
+      height: 24px;
+      cursor: pointer;
+    }
+
+    .toggle input { opacity: 0; width: 0; height: 0; }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: var(--border);
+      border-radius: 999px;
+      transition: background 0.2s;
+    }
+
+    .slider::before {
+      content: '';
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      left: 3px;
+      top: 3px;
+      background: var(--muted);
+      border-radius: 50%;
+      transition: transform 0.2s, background 0.2s;
+    }
+
+    .toggle input:checked + .slider { background: var(--accent-dim); border: 1px solid var(--accent); }
+    .toggle input:checked + .slider::before { transform: translateX(18px); background: var(--accent); }
+
+    .delete-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 1.1rem;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 6px;
+      transition: color 0.15s;
+      line-height: 1;
+    }
+
+    .delete-btn:hover { color: var(--danger); }
+
+    /* ---- Dismiss banner ---- */
+    #dismiss-banner {
+      display: none;
+      position: fixed;
+      bottom: 32px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--accent);
+      color: #000;
+      border-radius: 999px;
+      padding: 14px 32px;
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      letter-spacing: 0.05em;
+      box-shadow: 0 4px 32px rgba(0, 229, 160, 0.4);
+      animation: bounce 0.4s ease-out;
+      z-index: 100;
+    }
+
+    @keyframes bounce {
+      0%   { transform: translateX(-50%) translateY(20px); opacity: 0; }
+      100% { transform: translateX(-50%) translateY(0);    opacity: 1; }
+    }
+
+    .empty-note {
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-align: center;
+      padding: 16px 0;
+    }
+  </style>
+</head>
+<body>
+
+<h1>⏰ Chirp Alarm</h1>
+<div id="clock">00:00:00</div>
+<div id="date"></div>
+
+<div class="form-card">
+  <label for="alarm-input">アラームを追加</label>
+  <div class="input-row">
+    <input type="time" id="alarm-input">
+    <button class="set-btn" onclick="addAlarm()">追加</button>
+  </div>
+</div>
+
+<div id="alarm-list"></div>
+<div id="dismiss-banner" onclick="dismissAll()">🔔 アラーム停止</div>
+
+<script>
+  // ---- State ----
+  let alarms = JSON.parse(localStorage.getItem('chirp-alarms') || '[]');
+  let firingIds = new Set();
+  let audioCtx = null;
+  let beepInterval = null;
+
+  // ---- Clock ----
+  const clockEl = document.getElementById('clock');
+  const dateEl  = document.getElementById('date');
+  const DAYS = ['日', '月', '火', '水', '木', '金', '土'];
+
+  function tick() {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const ss = String(now.getSeconds()).padStart(2, '0');
+    clockEl.textContent = `${hh}:${mm}:${ss}`;
+    dateEl.textContent  = `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日（${DAYS[now.getDay()]}）`;
+    checkAlarms(hh, mm, ss);
+  }
+
+  setInterval(tick, 1000);
+  tick();
+
+  // ---- Alarm check ----
+  function checkAlarms(hh, mm, ss) {
+    alarms.forEach(a => {
+      if (!a.enabled) return;
+      const [ah, am] = a.time.split(':');
+      if (ah === hh && am === mm && ss === '00') {
+        fireAlarm(a.id);
+      }
+    });
+  }
+
+  function fireAlarm(id) {
+    if (firingIds.has(id)) return;
+    firingIds.add(id);
+    startBeep();
+    document.getElementById('dismiss-banner').style.display = 'block';
+    renderList();
+  }
+
+  function dismissAll() {
+    firingIds.clear();
+    stopBeep();
+    document.getElementById('dismiss-banner').style.display = 'none';
+    renderList();
+  }
+
+  // ---- Web Audio beep ----
+  function startBeep() {
+    stopBeep();
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    beepInterval = setInterval(() => {
+      const osc  = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.5);
+      osc.start(audioCtx.currentTime);
+      osc.stop(audioCtx.currentTime + 0.5);
+    }, 900);
+  }
+
+  function stopBeep() {
+    if (beepInterval) { clearInterval(beepInterval); beepInterval = null; }
+    if (audioCtx)     { audioCtx.close(); audioCtx = null; }
+  }
+
+  // ---- Add / delete alarm ----
+  function addAlarm() {
+    const val = document.getElementById('alarm-input').value;
+    if (!val) return;
+    const id = Date.now().toString();
+    alarms.push({ id, time: val, enabled: true });
+    save();
+    renderList();
+  }
+
+  function deleteAlarm(id) {
+    alarms = alarms.filter(a => a.id !== id);
+    firingIds.delete(id);
+    if (firingIds.size === 0) dismissAll();
+    save();
+    renderList();
+  }
+
+  function toggleAlarm(id) {
+    const a = alarms.find(a => a.id === id);
+    if (a) { a.enabled = !a.enabled; save(); renderList(); }
+  }
+
+  function save() {
+    localStorage.setItem('chirp-alarms', JSON.stringify(alarms));
+  }
+
+  // ---- Render ----
+  function renderList() {
+    const container = document.getElementById('alarm-list');
+    if (alarms.length === 0) {
+      container.innerHTML = '<p class="empty-note">アラームがありません</p>';
+      return;
+    }
+    const sorted = [...alarms].sort((a, b) => a.time.localeCompare(b.time));
+    container.innerHTML = sorted.map(a => {
+      const firing = firingIds.has(a.id) ? ' firing' : '';
+      return `
+        <div class="alarm-item${firing}" id="item-${a.id}">
+          <span class="alarm-time">${a.time}</span>
+          <div class="alarm-actions">
+            <label class="toggle">
+              <input type="checkbox" ${a.enabled ? 'checked' : ''} onchange="toggleAlarm('${a.id}')">
+              <span class="slider"></span>
+            </label>
+            <button class="delete-btn" onclick="deleteAlarm('${a.id}')" title="削除">✕</button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  renderList();
+</script>
+</body>
+</html>
